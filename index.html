@@ -962,22 +962,21 @@ body {
   .mobile-week-track .task-card { flex:0 0 136px; width:136px; min-height:42px; }
   .mobile-week-track .mobile-day-empty { padding:4px; font-size:.75rem; }
   .calendar-area:has(.days-grid) .cal-header {
-    display:grid; grid-template-columns:minmax(0,max-content) auto;
-    justify-content:center; align-items:center; gap:4px 8px; min-width:0; padding-top:4px; margin-bottom:4px;
+    display:flex; flex-wrap:nowrap; justify-content:center; align-items:center;
+    gap:4px; min-width:0; padding:4px 2px 0; margin-bottom:4px;
   }
-  .calendar-area .month-nav { grid-area:1 / 1; min-width:0; gap:var(--mobile-gap); }
-  .calendar-area .month-nav .nav-btn { flex-shrink:0; }
+  .calendar-area .month-nav { min-width:0; gap:3px; }
+  .calendar-area .month-nav .nav-btn { flex:0 0 23px; width:23px; height:32px; }
   .calendar-area .month-nav h1 {
-    min-width:0; font-size:.95rem; font-weight:650; line-height:1.2; color:var(--txt);
-    overflow-wrap:anywhere;
+    min-width:0; font-size:.82rem; font-weight:650; line-height:1.2; color:var(--txt);
+    white-space:nowrap;
   }
-  .calendar-area .cal-header-right { display:contents; }
+  .calendar-area .cal-header-right { flex:0 0 auto; gap:4px; }
   .calendar-area #today-btn {
-    grid-area:1 / 2; white-space:nowrap; padding-inline:8px; min-height:var(--mobile-control);
+    white-space:nowrap; padding:4px 5px; font-size:.72rem; min-height:var(--mobile-control);
   }
-  .calendar-area #view-modes {
-    grid-area:2 / 1 / auto / span 2; justify-self:center; margin:0;
-  }
+  .calendar-area #view-modes { gap:1px; padding:2px; margin:0; }
+  .calendar-area #view-modes .vm-btn { padding:2px 4px; font-size:.72rem; min-height:30px; }
 }
 </style>
 </head>
