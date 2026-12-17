@@ -1810,10 +1810,14 @@ function getScopedRange() {
 
 let _unsubScheduledTasks = null;
 let _unsubPoolTasks = null;
+let _poolMonth = '';
+let _poolState = '';
+let _poolGeneration = 0;
 let _unsubShifts = null;
 let _lastScopedKey = '';
 
 function subscribeScopedListeners() {
+  syncPoolListener();
   const range = getScopedRange();
   const key = `${range.startStr}|${range.endStr}`;
   if (key === _lastScopedKey) return; // 範圍沒變不必重訂
@@ -1821,7 +1825,6 @@ function subscribeScopedListeners() {
 
   // 先取消舊的
   if (_unsubScheduledTasks) _unsubScheduledTasks();
-  if (_unsubPoolTasks) _unsubPoolTasks();
   if (_unsubShifts) _unsubShifts();
 
   console.log(`[scoped] 訂閱範圍 ${range.startStr} ~ ${range.endStr}`);
@@ -1841,25 +1844,6 @@ function subscribeScopedListeners() {
     maybeScheduleCleanup();
   });
 
-  // 池中 task（有 monthKey 欄位、無 date）
-  const qPool = query(
-    collection(db, "tasks"),
-    where("monthKey", ">=", range.startMonth),
-    where("monthKey", "<=", range.endMonth)
-  );
-  _unsubPoolTasks = onSnapshot(qPool, (snap) => {
-    poolTasksByMonth = {};
-    snap.forEach(d => {
-      const data = { id: d.id, ...d.data() };
-      if (data.date) return; // 雙重保險：有 date 的不算 pool
-      const mk = data.monthKey;
-      if (!poolTasksByMonth[mk]) poolTasksByMonth[mk] = [];
-      poolTasksByMonth[mk].push(data);
-    });
-    scheduleRenderPool();
-    scheduleRenderCalendar();
-  });
-
   // shifts（doc id 是 YYYY-MM-DD）
   const qShifts = query(
     collection(db, "shifts"),
@@ -1873,6 +1857,47 @@ function subscribeScopedListeners() {
     _shiftsLoaded = true;
     maybeScheduleCleanup();
   });
+}
+
+function poolMonthQuery(month) {
+  return query(collection(db, "tasks"), where("date", "==", null), where("monthKey", "==", month));
+}
+
+function snapshotTasks(snapshot) {
+  return snapshot.docs.map(d => ({ ...d.data(), id:d.id }));
+}
+
+function syncPoolListener() {
+  const visible = _currentUser && sidebar.dataset.activeTab === 'pool' &&
+    (!mobileCalendarMedia.matches || sidebar.classList.contains('pool-expanded'));
+  const month = visible ? fmtMonth(currentDate) : '';
+  if (month === _poolMonth) return;
+  const generation = ++_poolGeneration;
+  if (_unsubPoolTasks) _unsubPoolTasks();
+  _unsubPoolTasks = null;
+  _poolMonth = month;
+  _poolState = month ? 'loading' : '';
+  poolTasksByMonth = {};
+  scheduleRenderPool();
+  if (!month) return;
+  _unsubPoolTasks = onSnapshot(poolMonthQuery(month), snap => {
+    if (generation !== _poolGeneration) return;
+    poolTasksByMonth[month] = snapshotTasks(snap);
+    _poolState = 'ready';
+    scheduleRenderPool();
+  }, err => {
+    if (generation !== _poolGeneration) return;
+    console.warn('[pool] load failed', err);
+    _poolState = 'error';
+    scheduleRenderPool();
+  });
+}
+
+async function readRelatedPoolTasks(scope, field, value) {
+  const snapshot = await getDocs(query(collection(db, "tasks"),
+    where("date", "==", null), where(field, "==", value),
+    where("monthKey", ">=", scope.startMonth), where("monthKey", "<=", scope.endMonth)));
+  return snapshotTasks(snapshot);
 }
 
 function startListeners() {
@@ -2055,7 +2080,12 @@ mSave.addEventListener('click', () => {
   const count = Math.min(30, Math.max(1, parseInt(mCount.value)||1));
   const cat   = mCat.value;
   if (!name) { mName.focus(); return; }
-  if (_modalCb) _modalCb({ name, count, cat });
+  try {
+    if (_modalCb) Promise.resolve(_modalCb({ name, count, cat }))
+      .catch(err => sysAlert('儲存失敗：' + err.message));
+  } catch (err) {
+    sysAlert('儲存失敗：' + err.message);
+  }
   closeModal();
 });
 document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });
@@ -2251,6 +2281,10 @@ function makeAreaTabBtn(label, active, onClick) {
 
 function renderPool() {
   taskPoolEl.innerHTML = '';
+  if (_poolState === 'loading' || _poolState === 'error') {
+    taskPoolEl.textContent = _poolState === 'loading' ? '載入任務卡…' : '任務卡讀取失敗，請重新開啟此頁。';
+    return;
+  }
   let tasks = getCurMonthPool().slice();
   if (poolAreaFilter !== OVERVIEW) tasks = tasks.filter(t => catOf(t) === poolAreaFilter);
 
@@ -2511,6 +2545,7 @@ function setMobilePoolExpanded(expanded) {
   sidebar.classList.toggle('pool-expanded', expanded);
   mobilePoolToggle.setAttribute('aria-expanded', String(expanded));
   mobilePoolToggle.textContent = expanded ? '任務卡 ▾' : '任務卡 ▸';
+  syncPoolListener();
 }
 mobilePoolToggle.addEventListener('click', () => {
   setMobilePoolExpanded(!sidebar.classList.contains('pool-expanded'));
@@ -2532,6 +2567,7 @@ function syncMobileDayMode() {
 }
 mobileCalendarMedia.addEventListener('change', () => {
   syncMobileDayMode();
+  syncPoolListener();
   renderCalendar();
 });
 
@@ -3175,19 +3211,29 @@ $('area-m-close').addEventListener('click', () => {
 });
 
 copyLastBtn.addEventListener('click', async () => {
+  if (copyLastBtn.disabled) return;
+  copyLastBtn.disabled = true;
+  let committed = 0;
+  try {
   const curKey = fmtMonth(currentDate);
   const prevDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
   const prevKey = fmtMonth(prevDate);
   
-  const prevPool = poolTasksByMonth[prevKey] || [];
-  const prevScheduled = scheduledTasks.filter(t => t.date.startsWith(prevKey));
+  const lastDay = new Date(prevDate.getFullYear(), prevDate.getMonth()+1, 0);
+  const [poolSnap, scheduledSnap] = await Promise.all([
+    getDocs(poolMonthQuery(prevKey)),
+    getDocs(query(collection(db, "tasks"),
+      where("date", ">=", fmtDate(prevDate)), where("date", "<=", fmtDate(lastDay))))
+  ]);
+  const prevPool = snapshotTasks(poolSnap);
+  const prevScheduled = snapshotTasks(scheduledSnap);
   
   if (prevPool.length === 0 && prevScheduled.length === 0) {
     sysAlert("上個月沒有任何任務可以複製！");
     return;
   }
   
-  const toAdd = [...prevPool, ...prevScheduled];
+  const toAdd = [...new Map([...prevPool, ...prevScheduled].map(task => [task.id, task])).values()];
   const batchChunks = [];
   let currentBatch = writeBatch(db);
   let opCount = 0;
@@ -3195,7 +3241,7 @@ copyLastBtn.addEventListener('click', async () => {
   toAdd.forEach(t => {
     const newTask = { 
       name: t.name, 
-      templateId: t.templateId, 
+      templateId: t.templateId ?? null,
       monthKey: curKey, 
       date: null, 
       status: 'pending' 
@@ -3213,6 +3259,7 @@ copyLastBtn.addEventListener('click', async () => {
   
   for(let batch of batchChunks) {
     await batch.commit();
+    committed++;
   }
   
   // Flash feedback on button
@@ -3227,6 +3274,11 @@ copyLastBtn.addEventListener('click', async () => {
     copyLastBtn.style.color = 'var(--txt)';
     copyLastBtn.style.borderColor = '';
   }, 2000);
+  } catch (err) {
+    sysAlert('複製失敗：' + err.message + (committed ? '。部分任務已加入，請先核對，避免重複複製。' : ''));
+  } finally {
+    copyLastBtn.disabled = false;
+  }
 });
 
 /* ══════════════════════════════════════════════
@@ -3239,6 +3291,9 @@ function editTemplate(id) {
     title: '編輯任務', name: t.name, count: t.count, showCat: true, preselCat: t.category,
     async onSave({ name, count, cat }) {
       const oldCount = t.count;
+      const curKey = fmtMonth(currentDate);
+      const relatedScheduled = scheduledTasks.filter(task => task.templateId === id);
+      const relatedPool = await readRelatedPoolTasks(getScopedRange(), 'templateId', id);
       await updateDoc(doc(db, "templates", id), { name, count, category: cat });
       
       const batchChunks = [];
@@ -3246,19 +3301,15 @@ function editTemplate(id) {
       let opCount = 0;
       
       // Update all existing tasks that use this template
-      const allTasksToUpdate = [];
+      const allTasksToUpdate = new Set();
       let templateNote = null;
-      Object.keys(poolTasksByMonth).forEach(m => {
-        poolTasksByMonth[m].forEach(p => { 
-          if (p.templateId===id) {
-            allTasksToUpdate.push(p.id);
-            if (p.note) templateNote = p.note;
-          }
-        });
+      relatedPool.forEach(p => {
+        allTasksToUpdate.add(p.id);
+        if (p.note) templateNote = p.note;
       });
-      scheduledTasks.forEach(s => { 
+      relatedScheduled.forEach(s => {
         if (s.templateId===id) {
-          allTasksToUpdate.push(s.id);
+          allTasksToUpdate.add(s.id);
           if (s.note) templateNote = s.note;
         }
       });
@@ -3271,7 +3322,6 @@ function editTemplate(id) {
       
       // If count increased, add extra tasks to CURRENT month's pool
       if (count > oldCount) {
-        const curKey = fmtMonth(currentDate);
         for (let i=0; i<count-oldCount; i++) {
           const newTask = { name, templateId: id, monthKey: curKey, date: null, status: 'pending' };
           if (templateNote) newTask.note = templateNote;
@@ -3445,6 +3495,10 @@ $('np-cancel').addEventListener('click', () => {
 });
 
 $('np-save').addEventListener('click', async () => {
+  const saveButton = $('np-save');
+  if (saveButton.disabled) return;
+  saveButton.disabled = true;
+  try {
   if (currentNoteTaskId) {
     const noteVal = npText.value;
 
@@ -3465,9 +3519,10 @@ $('np-save').addEventListener('click', async () => {
         : (!t.templateId && t.name === srcTask.name);
 
       scheduledTasks.forEach(t => { if (sameTask(t)) idsToUpdate.add(t.id); });
-      Object.keys(poolTasksByMonth).forEach(mk => {
-        poolTasksByMonth[mk].forEach(t => { if (sameTask(t)) idsToUpdate.add(t.id); });
-      });
+      const relatedPool = srcTask.templateId
+        ? await readRelatedPoolTasks(getScopedRange(), 'templateId', srcTask.templateId)
+        : await readRelatedPoolTasks(getScopedRange(), 'name', srcTask.name);
+      relatedPool.forEach(t => { if (sameTask(t)) idsToUpdate.add(t.id); });
     }
 
     // Batch update — chunk every 400 ops to stay under Firestore's 500 limit
@@ -3485,6 +3540,11 @@ $('np-save').addEventListener('click', async () => {
   }
   npPopover.classList.remove('open');
   currentNoteTaskId = null;
+  } catch (err) {
+    sysAlert('備註儲存失敗：' + err.message);
+  } finally {
+    saveButton.disabled = false;
+  }
 });
 
 // Close popover when clicking outside
@@ -3676,6 +3736,7 @@ sTabs.forEach(tab => {
     tab.classList.add('active');
     const target = tab.dataset.tab;
     sidebar.dataset.activeTab = target;
+    syncPoolListener();
     const showStats = target === 'stats';
     if (showStats && previousViewMode === null) {
       previousViewMode = viewMode;
