@@ -962,21 +962,26 @@ body {
   .mobile-week-track .task-card { flex:0 0 136px; width:136px; min-height:42px; }
   .mobile-week-track .mobile-day-empty { padding:4px; font-size:.75rem; }
   .calendar-area:has(.days-grid) .cal-header {
-    display:flex; flex-wrap:nowrap; justify-content:center; align-items:center;
-    gap:4px; min-width:0; padding:4px 2px 0; margin-bottom:4px;
+    display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:center;
+    gap:8px; width:100%; min-width:0; padding:6px 10px 2px; margin-bottom:4px;
   }
-  .calendar-area .month-nav { min-width:0; gap:3px; }
-  .calendar-area .month-nav .nav-btn { flex:0 0 23px; width:23px; height:32px; }
+  .calendar-area .month-nav { flex:1 0 auto; min-width:0; gap:4px; justify-content:space-between; }
+  .calendar-area .month-nav .nav-btn { flex:0 0 clamp(24px,8vw,36px); width:clamp(24px,8vw,36px); height:36px; }
   .calendar-area .month-nav h1 {
     min-width:0; font-size:.82rem; font-weight:650; line-height:1.2; color:var(--txt);
     white-space:nowrap;
   }
-  .calendar-area .cal-header-right { flex:0 0 auto; gap:4px; }
+  .calendar-area .cal-header-right { flex:1 0 auto; min-width:0; gap:8px; }
+  .calendar-area:has(.stats-calendar) .cal-header-right { flex:0 0 auto; }
   .calendar-area #today-btn {
     white-space:nowrap; padding:4px 5px; font-size:.72rem; min-height:var(--mobile-control);
   }
-  .calendar-area #view-modes { gap:1px; padding:2px; margin:0; }
-  .calendar-area #view-modes .vm-btn { padding:2px 4px; font-size:.72rem; min-height:30px; }
+  .calendar-area #view-modes { flex:1 0 auto; gap:1px; padding:2px; margin:0; }
+  .calendar-area #view-modes .vm-btn { flex:1; padding:2px 4px; font-size:.72rem; min-height:30px; }
+  @media (max-width:360px) {
+    .calendar-area:has(.days-grid) .cal-header { gap:5px; padding-inline:6px; }
+    .calendar-area .cal-header-right { gap:5px; }
+  }
 }
 </style>
 </head>
