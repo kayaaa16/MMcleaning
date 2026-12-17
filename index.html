@@ -854,6 +854,7 @@ body {
 .stats-options label:focus-within { outline:2px solid var(--blue); outline-offset:-2px; }
 .stats-person { padding:8px 0; border-bottom:1px solid var(--border); }
 .stats-counts { color:var(--txt2); overflow-wrap:anywhere; }
+.calendar-area:has(.stats-calendar) #view-modes { display:none; }
 #mobile-pool-toggle, #mobile-week, #mobile-month-detail, .vm-btn[data-mode="day"] { display:none; }
 @media (max-width:768px) {
   body { touch-action:manipulation; }
@@ -865,6 +866,12 @@ body {
   }
   .sidebar[data-active-tab="pool"]:not(.pool-expanded) { height:auto; }
   .sidebar[data-active-tab="pool"]:not(.pool-expanded) #tab-content-pool { display:none !important; }
+  .sidebar[data-active-tab="shift"] { flex:1 1 0; height:auto; }
+  .sidebar[data-active-tab="shift"] ~ .calendar-area { display:none; }
+  #tab-content-shift .shift-date-picker { flex-shrink:0; }
+  #tab-content-shift .shift-date-picker input { min-width:0; min-height:44px; }
+  #tab-content-shift .shift-row { padding-block:10px; }
+  #tab-content-shift .multi-select-trigger { min-height:44px; }
   .vm-btn[data-mode="day"] { display:inline-block; }
   .calendar-area:has(.mobile-day-grid) { overflow-x:hidden; }
   .calendar-area:has(.mobile-day-grid) .cal-header {
@@ -891,31 +898,71 @@ body {
   .mobile-day-grid .day-zone { padding:4px 0 8px; }
   .mobile-day-grid .task-card { min-height:40px; }
   .mobile-day-empty { padding:16px 4px; color:var(--txt2); font-size:.85rem; }
-  .calendar-area:has(.mobile-month-grid) { overflow-x:hidden; min-height:0; }
+  .calendar-area:has(.mobile-month-grid) { overflow-x:hidden; min-height:0; padding:0 0 8px; background:var(--surface); }
   .calendar-area:has(.mobile-month-grid) .cal-header {
-    flex-wrap:wrap; gap:8px; min-width:0;
+    flex-wrap:wrap; gap:8px; min-width:0; padding:12px 12px 0;
   }
-  .calendar-area:has(.mobile-month-grid) .month-nav { gap:5px; }
-  .calendar-area:has(.mobile-month-grid) .month-nav h1 { min-width:0; font-size:1rem; }
+  .calendar-area:has(.mobile-month-grid) .month-nav { width:100%; justify-content:space-between; gap:8px; }
+  .calendar-area:has(.mobile-month-grid) .month-nav h1 {
+    min-width:0; flex:1; text-align:left; font-size:1.75rem; line-height:1.15; color:var(--txt);
+  }
+  .mobile-month-year { display:block; font-size:.75rem; color:var(--txt2); font-weight:600; }
   .calendar-area:has(.mobile-month-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
   .calendar-area:has(.mobile-month-grid) :is(.weekdays, .days-grid) {
-    min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px;
+    min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); gap:0;
   }
-  .days-grid.mobile-month-grid { flex:0 0 auto; }
+  .calendar-area:has(.mobile-month-grid) .weekdays { margin:0; padding:4px 0; }
+  .days-grid.mobile-month-grid { flex:1 0 auto; border-bottom:1px solid var(--border); }
   .mobile-month-grid .mobile-month-date {
-    min-height:40px; align-items:center; justify-content:center; gap:2px;
-    padding:2px; overflow:hidden; font:inherit; font-size:.85rem; color:var(--txt);
-    cursor:pointer;
+    min-height:84px; min-width:0; align-items:stretch; justify-content:flex-start; gap:3px;
+    padding:5px 2px 4px; overflow:hidden; font:inherit; color:var(--txt);
+    cursor:pointer; border:0; border-top:1px solid var(--border); border-radius:0;
+    background:transparent; box-shadow:none;
   }
-  .mobile-month-grid .mobile-month-date[aria-current="date"] { border-color:var(--blue); font-weight:700; }
+  .mobile-month-grid .mobile-month-date.other-month { opacity:1; color:var(--txt3); }
+  .mobile-month-number {
+    align-self:center; width:26px; height:26px; display:grid; place-items:center;
+    border-radius:50%; font-size:1rem; font-weight:650;
+  }
+  .mobile-month-date.is-today .mobile-month-number { background:var(--blue2); color:#fff; }
+  .mobile-month-grid .mobile-month-date.is-today { border-color:var(--border) !important; box-shadow:none; }
+  .mobile-month-date[aria-current="date"]:not(.is-today) .mobile-month-number { background:#eff6ff; color:var(--blue2); }
+  .mobile-month-strip {
+    display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    border-radius:3px; padding:1px 3px; font-size:.65rem; line-height:1.25;
+    font-weight:600; text-align:left; background:#e8f0fe; color:#1d4ed8;
+  }
+  .mobile-month-strip[data-zone="P"] { background:#f3e8ff; color:#6b21a8; }
+  .mobile-month-strip[data-zone="BP"] { background:#dcfce7; color:#166534; }
+  .mobile-month-strip[data-zone="共"] { background:#cffafe; color:#155e75; }
+  .mobile-month-strip.is-done { color:var(--txt2); background:var(--surf2); text-decoration:line-through; }
   .mobile-month-date:focus-visible { outline:2px solid var(--blue); outline-offset:-2px; }
-  .mobile-month-marker { font-size:.62rem; color:var(--blue); }
-  #mobile-month-detail:not([hidden]) { display:block; flex-shrink:0; margin-top:8px; }
+  .mobile-month-marker { font-size:.62rem; color:var(--txt2); text-align:left; padding-inline:3px; }
+  #mobile-month-detail:not([hidden]) { display:block; flex-shrink:0; margin:8px 12px 0; }
   #mobile-month-detail h2 { font-size:.9rem; margin:4px 0; }
   #mobile-month-detail .day-cell { min-height:0; }
   #mobile-month-detail .day-cell > :first-child { display:none; }
-  .calendar-area:has(.mobile-week-grid) :is(.cal-header, .weekdays, .days-grid) { min-width:1120px; }
-  .mobile-week-grid .day-cell { min-width:0; }
+  .calendar-area:has(.mobile-week-grid) { overflow-x:hidden; }
+  .calendar-area:has(.mobile-week-grid) .cal-header { min-width:0; flex-wrap:wrap; gap:6px; }
+  .calendar-area:has(.mobile-week-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
+  .calendar-area:has(.mobile-week-grid) .weekdays { display:none; }
+  .days-grid.mobile-week-grid {
+    min-width:0; grid-template-columns:minmax(0,1fr); gap:6px;
+    align-content:start; overflow:auto; padding:1px;
+  }
+  .mobile-week-grid .day-cell { min-width:0; padding:6px 8px; }
+  .mobile-week-date { font-size:.85rem; font-weight:700; margin-right:auto; }
+  .mobile-week-track {
+    display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
+    padding:4px 0; scrollbar-width:thin; overscroll-behavior-x:contain;
+  }
+  .mobile-week-track .day-zone {
+    display:flex; flex-direction:row; align-items:center; flex:0 0 auto;
+    gap:5px; min-width:38px; padding:0 5px 0 0;
+  }
+  .mobile-week-track .day-zone + .day-zone { border-top:0; border-left:1px solid var(--border); margin:0; padding-left:4px; }
+  .mobile-week-track .task-card { flex:0 0 136px; width:136px; min-height:42px; }
+  .mobile-week-track .mobile-day-empty { padding:4px; font-size:.75rem; }
 }
 </style>
 </head>
@@ -2559,7 +2606,8 @@ function renderCalendar() {
   } else {
     // 1week or 2weeks
     const rows = viewMode === '1week' ? 1 : 2;
-    calGrid.style.gridTemplateRows=`repeat(${rows},1fr)`;
+    calGrid.style.gridTemplateRows = calGrid.classList.contains('mobile-week-grid')
+      ? 'repeat(7,auto)' : `repeat(${rows},1fr)`;
     const curDow = (currentDate.getDay()+6)%7;
     const startOfWeek = new Date(yr, mo, currentDate.getDate() - curDow);
     const endOfWeek = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + (rows * 7 - 1));
@@ -2585,18 +2633,22 @@ function renderCalendar() {
 }
 
 function renderMobileMonth(year, month) {
-  monthLabel.textContent = year + '年 ' + (month+1) + '月';
+  const yearLabel = document.createElement('span');
+  yearLabel.className = 'mobile-month-year';
+  yearLabel.textContent = year + '年';
+  monthLabel.replaceChildren(yearLabel, (month+1) + '月');
   const first = new Date(year, month, 1);
   const offset = (first.getDay()+6)%7;
   const days = new Date(year, month+1, 0).getDate();
   const rows = Math.ceil((offset+days)/7);
   const stats = !statsPanel.hidden;
   const selected = fmtDate(currentDate);
-  const taskCounts = new Map();
+  const tasksByDate = new Map();
   if (!stats) for (const task of scheduledTasks) {
-    taskCounts.set(task.date, (taskCounts.get(task.date) || 0) + 1);
+    if (!tasksByDate.has(task.date)) tasksByDate.set(task.date, []);
+    tasksByDate.get(task.date).push(task);
   }
-  calGrid.style.gridTemplateRows = 'repeat(' + rows + ', minmax(40px,auto))';
+  calGrid.style.gridTemplateRows = 'repeat(' + rows + ', minmax(84px,1fr))';
   for (let i=0; i<rows*7; i++) {
     const date = new Date(year,month,1-offset+i);
     const key = fmtDate(date);
@@ -2607,16 +2659,29 @@ function renderMobileMonth(year, month) {
       + (key === fmtDate(REAL_TODAY) ? ' is-today' : '');
     button.dataset.date = key;
     if (key === selected) button.setAttribute('aria-current','date');
-    const count = !inMonth ? 0 : stats
-      ? shiftRoles.filter(role => !excludedRoles.has(role) && shiftNames(allShifts[key]?.[role])
-          .some(name => !excludedPeople.has(name.toLowerCase()))).length
-      : (taskCounts.get(key) || 0);
+    const entries = !inMonth ? [] : stats
+      ? [...new Set(shiftRoles)].filter(role => !excludedRoles.has(role)).flatMap(role => {
+          const names = shiftNames(allShifts[key]?.[role]).filter(name => !excludedPeople.has(name.toLowerCase()));
+          return names.length ? [{name:names.join('、')}] : [];
+        })
+      : (tasksByDate.get(key) || []);
+    const count = entries.length;
     button.setAttribute('aria-label', key + (count ? '，' + count + (stats ? ' 個班別' : ' 項任務') : ''));
-    button.textContent = date.getDate();
-    if (count) {
+    const dayNumber = document.createElement('span');
+    dayNumber.className = 'mobile-month-number';
+    dayNumber.textContent = date.getDate();
+    button.append(dayNumber);
+    for (const entry of entries.slice(0, 2)) {
+      const strip = document.createElement('span');
+      strip.className = 'mobile-month-strip' + (entry.status === 'completed' ? ' is-done' : '');
+      if (entry.assignment) strip.dataset.zone = entry.assignment;
+      strip.textContent = entry.name;
+      button.append(strip);
+    }
+    if (count > 2) {
       const marker = document.createElement('span');
       marker.className = 'mobile-month-marker';
-      marker.textContent = '• ' + count;
+      marker.textContent = '+' + (count - 2);
       button.append(marker);
     }
     button.addEventListener('click', () => {
@@ -2656,6 +2721,13 @@ function mkDayCell(dateObj, isOther=false) {
 
   const headerDiv = document.createElement('div');
   headerDiv.style.cssText = 'display:flex; justify-content:flex-end; align-items:center; gap:4px; width:100%; margin-bottom:1px; flex-shrink:0;';
+  const weekList = mobileCalendarMedia.matches && viewMode === '1week';
+  if (weekList) {
+    const dateLabel = document.createElement('strong');
+    dateLabel.className = 'mobile-week-date';
+    dateLabel.textContent = (dateObj.getMonth()+1) + '/' + dateObj.getDate() + ' 週' + '日一二三四五六'[dow];
+    headerDiv.append(dateLabel);
+  }
   
   let peopleCount = 0;
   if (allShifts[ds]) {
@@ -2695,7 +2767,7 @@ function mkDayCell(dateObj, isOther=false) {
   num.textContent = dateObj.getDate();
   
   headerDiv.appendChild(countSpan);
-  headerDiv.appendChild(num);
+  if (!weekList) headerDiv.appendChild(num);
   cell.appendChild(headerDiv);
   if (!statsPanel.hidden) {
     countSpan.remove();
@@ -2754,11 +2826,16 @@ function mkDayCell(dateObj, isOther=false) {
   }
 
   if (useZones) {
-    if (dayMode && !dayTasks.length) {
+    const zoneHost = weekList ? document.createElement('div') : cell;
+    if (weekList) {
+      zoneHost.className = 'mobile-week-track';
+      cell.append(zoneHost);
+    }
+    if ((dayMode || weekList) && !dayTasks.length) {
       const empty = document.createElement('div');
       empty.className = 'mobile-day-empty';
       empty.textContent = '這天沒有任務';
-      cell.appendChild(empty);
+      zoneHost.appendChild(empty);
     }
     const groups = { '未': [], 'B': [], 'P': [], 'BP': [], '共': [] };
     dayTasks.forEach(t => {
@@ -2813,7 +2890,7 @@ function mkDayCell(dateObj, isOther=false) {
         handleDrop(dragData, dragSrc, ds, assignmentValue);
       });
 
-      cell.appendChild(zone);
+      zoneHost.appendChild(zone);
     });
 
     if (truncated > 0) {
