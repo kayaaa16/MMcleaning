@@ -854,6 +854,8 @@ body {
 .stats-options label:focus-within { outline:2px solid var(--blue); outline-offset:-2px; }
 .stats-person { padding:8px 0; border-bottom:1px solid var(--border); }
 .stats-counts { color:var(--txt2); overflow-wrap:anywhere; }
+.stats-count-row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding-block:2px; }
+.stats-count-total { flex:none; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .calendar-area:has(.stats-calendar) #view-modes { display:none; }
 #mobile-pool-toggle, #mobile-week, #mobile-month-detail, #mobile-shift-today, .vm-btn[data-mode="day"] { display:none; }
 @media (max-width:768px) {
@@ -3515,7 +3517,19 @@ const shiftRowsContainer = $('shift-rows-container');
 
 let currentShiftData = {};
 const statsPanel = $('tab-content-stats');
-const excludedRoles = new Set(), excludedPeople = new Set();
+const statsFilterKey = 'hcc-stats-filters-v1';
+function readStatsFilters() {
+  try { return JSON.parse(localStorage.getItem(statsFilterKey)) || {}; }
+  catch { return {}; }
+}
+const savedStatsFilters = readStatsFilters();
+const filterSet = values => new Set(Array.isArray(values) ? values.filter(v => typeof v === 'string') : []);
+const excludedRoles = filterSet(savedStatsFilters.roles), excludedPeople = filterSet(savedStatsFilters.people);
+function saveStatsFilters() {
+  try {
+    localStorage.setItem(statsFilterKey, JSON.stringify({roles:[...excludedRoles],people:[...excludedPeople]}));
+  } catch { /* Filters still work for the current page when storage is unavailable. */ }
+}
 let previousViewMode = null;
 syncMobileDayMode();
 
@@ -3567,6 +3581,7 @@ function renderShiftStats() {
       box.onchange = () => {
         if (box.checked) excluded.delete(key);
         else excluded.add(key);
+        saveStatsFilters();
         renderCalendar();
       };
       const labelText = document.createElement('span');
@@ -3591,7 +3606,17 @@ function renderShiftStats() {
     title.textContent = name;
     const values = document.createElement('div');
     values.className = 'stats-counts';
-    values.textContent = assignedRoles.map(role => role + ' ' + counts.get(role) + ' 次').join(' · ');
+    for (const role of assignedRoles) {
+      const line = document.createElement('div');
+      line.className = 'stats-count-row';
+      const label = document.createElement('span');
+      label.textContent = role;
+      const total = document.createElement('span');
+      total.className = 'stats-count-total';
+      total.textContent = counts.get(role) + ' 次';
+      line.append(label, total);
+      values.append(line);
+    }
     row.append(title, values);
     result.append(row);
   }
