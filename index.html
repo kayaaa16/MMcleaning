@@ -3175,6 +3175,9 @@ $('np-save').addEventListener('click', async () => {
 
 // Close popover when clicking outside
 document.addEventListener('click', (e) => {
+  document.querySelectorAll('.stats-filter[open]').forEach(filter => {
+    if (!filter.contains(e.target)) filter.open = false;
+  });
   if (npPopover.classList.contains('open') && !npPopover.contains(e.target) && !e.target.closest('.note-icon')) {
     npPopover.classList.remove('open');
   }
