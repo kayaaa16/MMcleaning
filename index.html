@@ -854,6 +854,40 @@ body {
 .stats-options label:focus-within { outline:2px solid var(--blue); outline-offset:-2px; }
 .stats-person { padding:8px 0; border-bottom:1px solid var(--border); }
 .stats-counts { color:var(--txt2); overflow-wrap:anywhere; }
+#mobile-pool-toggle, #mobile-week, .vm-btn[data-mode="day"] { display:none; }
+@media (max-width:768px) {
+  .sidebar[data-active-tab="pool"] #mobile-pool-toggle {
+    display:block; flex-shrink:0; margin:6px 14px; text-align:left; min-height:34px;
+  }
+  .sidebar[data-active-tab="pool"]:not(.pool-expanded) { height:auto; }
+  .sidebar[data-active-tab="pool"]:not(.pool-expanded) #tab-content-pool { display:none !important; }
+  .vm-btn[data-mode="day"] { display:inline-block; }
+  .calendar-area:has(.mobile-day-grid) { overflow-x:hidden; }
+  .calendar-area:has(.mobile-day-grid) .cal-header {
+    display:flex; flex-wrap:wrap; gap:8px; min-width:0;
+  }
+  .calendar-area:has(.mobile-day-grid) .month-nav { gap:5px; }
+  .calendar-area:has(.mobile-day-grid) .month-nav h1 { min-width:0; font-size:1rem; }
+  .calendar-area:has(.mobile-day-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
+  .calendar-area:has(.mobile-day-grid) .weekdays { display:none; }
+  #mobile-week:not([hidden]) {
+    display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px;
+    flex-shrink:0; margin:0 0 8px;
+  }
+  .mobile-week-day {
+    min-height:44px; padding:3px 0; border:1px solid var(--border);
+    border-radius:6px; background:var(--surface); color:var(--txt2);
+    font:inherit; font-size:.8rem; cursor:pointer;
+  }
+  .mobile-week-day span { display:block; font-weight:700; }
+  .mobile-week-day[aria-current="date"] { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .mobile-week-day:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+  .days-grid.mobile-day-grid { min-width:0; grid-template-columns:minmax(0,1fr); }
+  .mobile-day-grid .day-cell { padding:6px 10px; }
+  .mobile-day-grid .day-zone { padding:4px 0 8px; }
+  .mobile-day-grid .task-card { min-height:40px; }
+  .mobile-day-empty { padding:16px 4px; color:var(--txt2); font-size:.85rem; }
+}
 </style>
 </head>
 <body>
@@ -897,7 +931,7 @@ body {
 <div class="main-row">
 
   <!-- ━━ SIDEBAR (unified) ━━ -->
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" data-active-tab="pool">
     <div class="sidebar-head tabs-head">
       <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
         <span class="sidebar-title" style="display:none;">任務卡</span>
@@ -910,6 +944,7 @@ body {
       </div>
     </div>
     
+    <button class="today-nav-btn" id="mobile-pool-toggle" type="button" aria-controls="tab-content-pool" aria-expanded="false">任務卡 ▸</button>
     <div id="tab-content-pool" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
       <div class="sidebar-filters" id="pool-area-tabs"></div>
       <div class="scroll-shadow-top" style="padding: 0 14px 8px; flex-shrink:0; background:var(--surface);">
@@ -955,6 +990,7 @@ body {
       </div>
       <div class="cal-header-right">
         <div class="view-modes" id="view-modes">
+          <button class="vm-btn" data-mode="day">單日</button>
           <button class="vm-btn active" data-mode="1week">單週</button>
           <button class="vm-btn" data-mode="2weeks">雙週</button>
           <button class="vm-btn" data-mode="month">整月</button>
@@ -967,6 +1003,7 @@ body {
       <div class="wd-col">三</div><div class="wd-col">四</div><div class="wd-col">五</div>
       <div class="wd-col sat">六</div><div class="wd-col sun">日</div>
     </div>
+    <div id="mobile-week" role="group" aria-label="本週日期" hidden></div>
     <div class="days-grid" id="calendar-days"></div>
   </main>
 </div>
@@ -1335,7 +1372,8 @@ let currentDate = new Date();
 const REAL_TODAY = new Date(); REAL_TODAY.setHours(0,0,0,0);
 const OVERVIEW = '__all__';
 
-let viewMode = '1week'; // '1week', '2weeks', 'month'
+const mobileCalendarMedia = window.matchMedia('(max-width: 768px)');
+let viewMode = mobileCalendarMedia.matches ? 'day' : '1week';
 
 let categories = [];
 let taskTemplates = [];
@@ -2365,8 +2403,36 @@ function mkTaskCard(task, src, showCat=false) {
 /* ══════════════════════════════════════════════
    CALENDAR
 ══════════════════════════════════════════════ */
+const mobileWeek = $('mobile-week');
+const mobilePoolToggle = $('mobile-pool-toggle');
+function setMobilePoolExpanded(expanded) {
+  sidebar.classList.toggle('pool-expanded', expanded);
+  mobilePoolToggle.setAttribute('aria-expanded', String(expanded));
+  mobilePoolToggle.textContent = expanded ? '任務卡 ▾' : '任務卡 ▸';
+}
+mobilePoolToggle.addEventListener('click', () => {
+  setMobilePoolExpanded(!sidebar.classList.contains('pool-expanded'));
+});
+editToggleBtn.addEventListener('click', () => {
+  if (mobileCalendarMedia.matches && isEditing) setMobilePoolExpanded(true);
+});
+function syncMobileDayMode() {
+  if (!mobileCalendarMedia.matches) {
+    if (viewMode === 'day') viewMode = '1week';
+    if (previousViewMode === 'day') previousViewMode = '1week';
+  }
+  document.querySelectorAll('.vm-btn').forEach(button => {
+    button.classList.toggle('active', button.dataset.mode === viewMode);
+  });
+}
+mobileCalendarMedia.addEventListener('change', () => {
+  syncMobileDayMode();
+  renderCalendar();
+});
+
 $('prev-month').addEventListener('click', () => {
   if (viewMode === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth()-1, 1);
+  else if (viewMode === 'day') currentDate.setDate(currentDate.getDate()-1);
   else if (viewMode === '1week') currentDate.setDate(currentDate.getDate()-7);
   else if (viewMode === '2weeks') currentDate.setDate(currentDate.getDate()-14);
   if (typeof subscribeScopedListeners === 'function') subscribeScopedListeners();
@@ -2374,6 +2440,7 @@ $('prev-month').addEventListener('click', () => {
 });
 $('next-month').addEventListener('click', () => {
   if (viewMode === 'month') currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth()+1, 1);
+  else if (viewMode === 'day') currentDate.setDate(currentDate.getDate()+1);
   else if (viewMode === '1week') currentDate.setDate(currentDate.getDate()+7);
   else if (viewMode === '2weeks') currentDate.setDate(currentDate.getDate()+14);
   if (typeof subscribeScopedListeners === 'function') subscribeScopedListeners();
@@ -2387,6 +2454,7 @@ $('today-btn').addEventListener('click', () => {
 
 document.querySelectorAll('.vm-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    if (btn.dataset.mode === 'day' && !mobileCalendarMedia.matches) return;
     document.querySelectorAll('.vm-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     viewMode = btn.dataset.mode;
@@ -2398,6 +2466,40 @@ function renderCalendar() {
   renderShiftStats();
   const yr=currentDate.getFullYear(), mo=currentDate.getMonth();
   calGrid.innerHTML='';
+  const dayMode = mobileCalendarMedia.matches && viewMode === 'day';
+  calGrid.classList.toggle('mobile-day-grid', dayMode);
+  mobileWeek.hidden = !dayMode;
+  if (dayMode) {
+    const weekday = ['日','一','二','三','四','五','六'];
+    monthLabel.textContent = (mo+1) + '月' + currentDate.getDate() + '日 週' + weekday[currentDate.getDay()];
+    const selected = fmtDate(currentDate);
+    const mondayOffset = (currentDate.getDay()+6)%7;
+    mobileWeek.replaceChildren();
+    for (let i=0; i<7; i++) {
+      const date = new Date(yr, mo, currentDate.getDate()-mondayOffset+i);
+      const key = fmtDate(date);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mobile-week-day';
+      button.dataset.date = key;
+      button.setAttribute('aria-label', key + ' 週' + weekday[date.getDay()]);
+      if (key === selected) button.setAttribute('aria-current', 'date');
+      const number = document.createElement('span');
+      number.textContent = date.getDate();
+      button.append(weekday[date.getDay()], number);
+      button.addEventListener('click', () => {
+        currentDate = date;
+        subscribeScopedListeners();
+        renderCalendar();
+        renderPool();
+        mobileWeek.querySelector('[aria-current="date"]')?.focus({preventScroll:true});
+      });
+      mobileWeek.appendChild(button);
+    }
+    calGrid.style.gridTemplateRows = 'minmax(0,1fr)';
+    calGrid.appendChild(mkDayCell(currentDate));
+    return;
+  }
   
   if (viewMode === 'month') {
     monthLabel.textContent=`${yr}年 ${mo+1}月`;
@@ -2536,15 +2638,23 @@ function mkDayCell(dateObj, isOther=false) {
       return aDone - bDone;
     });
 
-  const useZones = (viewMode === '1week' || viewMode === '2weeks');
+  const dayMode = viewMode === 'day';
+  const useZones = (dayMode || viewMode === '1week' || viewMode === '2weeks');
 
   let MAX_VISIBLE = 5;
   if (typeof viewMode !== 'undefined') {
-    if (viewMode === '1week') MAX_VISIBLE = 99;
+    if (dayMode) MAX_VISIBLE = Infinity;
+    else if (viewMode === '1week') MAX_VISIBLE = 99;
     else if (viewMode === '2weeks') MAX_VISIBLE = 24;
   }
 
   if (useZones) {
+    if (dayMode && !dayTasks.length) {
+      const empty = document.createElement('div');
+      empty.className = 'mobile-day-empty';
+      empty.textContent = '這天沒有任務';
+      cell.appendChild(empty);
+    }
     const groups = { '未': [], 'B': [], 'P': [], 'BP': [], '共': [] };
     dayTasks.forEach(t => {
       const a = t.assignment;
@@ -2558,7 +2668,7 @@ function mkDayCell(dateObj, isOther=false) {
 
     zoneOrder.forEach(zoneKey => {
       // Hide 未 zone if empty (B/P/BP always shown as drop targets)
-      if (zoneKey === '未' && groups[zoneKey].length === 0) return;
+      if ((dayMode || zoneKey === '未') && groups[zoneKey].length === 0) return;
 
       const zone = document.createElement('div');
       zone.className = 'day-zone';
@@ -3199,6 +3309,7 @@ let currentShiftData = {};
 const statsPanel = $('tab-content-stats');
 const excludedRoles = new Set(), excludedPeople = new Set();
 let previousViewMode = null;
+syncMobileDayMode();
 
 function shiftNames(value) {
   const names = new Map();
@@ -3284,6 +3395,7 @@ sTabs.forEach(tab => {
     sTabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     const target = tab.dataset.tab;
+    sidebar.dataset.activeTab = target;
     const showStats = target === 'stats';
     if (showStats && previousViewMode === null) {
       previousViewMode = viewMode;
