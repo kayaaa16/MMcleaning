@@ -828,9 +828,17 @@ body {
 #backup-banner, #today-panel { display:none !important; }
 #tab-content-stats { overflow:auto; min-height:0; }
 #tab-content-stats[hidden] { display:none !important; }
-.stats-day-line { font-size:.75rem; line-height:1.4; overflow-wrap:anywhere; padding:3px 0; border-top:1px solid var(--border); }
-.stats-day-line strong { color:var(--txt2); display:block; }
+.stats-day-line {
+  display:flex; align-items:flex-start; gap:4px;
+  padding:4px 0; border-top:1px solid var(--border);
+  font-size:.75rem; line-height:1.4; overflow-wrap:anywhere;
+}
+.stats-day-line strong { color:var(--txt2); min-width:0; flex:0 1 auto; }
+.stats-day-names { min-width:0; flex:0 1 auto; border-inline-start:1px solid var(--border2); padding-inline-start:4px; }
 .stats-calendar .day-cell { min-height:90px; }
+@media (max-width:768px) {
+  .calendar-area:has(.stats-calendar) :is(.cal-header, .weekdays, .days-grid) { min-width:1120px; }
+}
 .stats-filter { position:relative; margin:8px 0; }
 .stats-filter > summary { list-style:none; cursor:pointer; }
 .stats-filter > summary::-webkit-details-marker { display:none; }
@@ -2493,7 +2501,10 @@ function mkDayCell(dateObj, isOther=false) {
         line.className = 'stats-day-line';
         const title = document.createElement('strong');
         title.textContent = role;
-        line.append(title, names.join('、'));
+        const assignees = document.createElement('span');
+        assignees.className = 'stats-day-names';
+        assignees.textContent = names.join('、');
+        line.append(title, assignees);
         cell.append(line);
       }
     }
@@ -3249,14 +3260,16 @@ function renderShiftStats() {
   result.replaceChildren();
   const visibleRoles = monthRoles.filter(role => !excludedRoles.has(role));
   for (const [key, { name, counts }] of people) {
-    if (!visibleRoles.length || excludedPeople.has(key)) continue;
+    if (excludedPeople.has(key)) continue;
+    const assignedRoles = visibleRoles.filter(role => counts.has(role));
+    if (!assignedRoles.length) continue;
     const row = document.createElement('div');
     row.className = 'stats-person';
     const title = document.createElement('strong');
     title.textContent = name;
     const values = document.createElement('div');
     values.className = 'stats-counts';
-    values.textContent = visibleRoles.map(role => role + ' ' + (counts.get(role) || 0) + ' 次').join(' · ');
+    values.textContent = assignedRoles.map(role => role + ' ' + counts.get(role) + ' 次').join(' · ');
     row.append(title, values);
     result.append(row);
   }
