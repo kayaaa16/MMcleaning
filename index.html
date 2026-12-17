@@ -915,6 +915,9 @@ body {
   }
   .calendar-area:has(.mobile-month-grid) .weekdays { margin:0; padding:4px 0; }
   .days-grid.mobile-month-grid { flex:1 0 auto; border-bottom:1px solid var(--border); }
+  .days-grid.mobile-month-grid:not(.stats-calendar) {
+    flex-basis:0; min-height:calc(var(--mobile-month-rows) * 84px + 1px);
+  }
   .mobile-month-grid .mobile-month-date {
     min-height:84px; min-width:0; align-items:stretch; justify-content:flex-start; gap:3px;
     padding:5px 2px 4px; overflow:hidden; font:inherit; color:var(--txt);
@@ -940,6 +943,8 @@ body {
   .mobile-month-strip.is-done { color:var(--txt2); background:var(--surf2); text-decoration:line-through; }
   .mobile-month-date:focus-visible { outline:2px solid var(--blue); outline-offset:-2px; }
   .mobile-month-marker { font-size:.62rem; color:var(--txt2); text-align:left; padding-inline:3px; }
+  .mobile-month-grid:not(.stats-calendar) .mobile-month-date > span { flex-shrink:0; }
+  .mobile-month-grid [hidden] { display:none !important; }
   .stats-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:8px; }
   .stats-calendar .mobile-month-strip { white-space:normal; overflow-wrap:anywhere; }
   .stats-calendar .mobile-month-strip strong { display:block; }
@@ -1987,6 +1992,8 @@ const $  = id => document.getElementById(id);
 const sidebar      = $('sidebar');
 const taskPoolEl   = $('task-pool');
 const calGrid      = $('calendar-days');
+const mobileMonthTaskSizer = new ResizeObserver(fitMobileMonthTasks);
+mobileMonthTaskSizer.observe(calGrid);
 const monthLabel   = $('month-label');
 const poolAreaTabs = $('pool-area-tabs');
 const poolSearchInput = $('pool-search-input');
@@ -2699,12 +2706,36 @@ function formatMobileCalendarDate(date, monthOnly = false) {
   return date.getFullYear() + '/' + (date.getMonth()+1) + (monthOnly ? '' : '/' + date.getDate());
 }
 
+function fitMobileMonthTasks() {
+  if (!calGrid.matches('.mobile-month-grid:not(.stats-calendar)')) return;
+  for (const day of calGrid.querySelectorAll('.mobile-month-date')) {
+    const strips = day.querySelectorAll('.mobile-month-strip');
+    if (!strips.length) continue;
+    const marker = day.querySelector('.mobile-month-marker');
+    const style = getComputedStyle(day);
+    const gap = parseFloat(style.rowGap) || 0;
+    const available = day.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      - day.firstElementChild.getBoundingClientRect().height;
+    strips[0].hidden = false;
+    const item = strips[0].getBoundingClientRect().height + gap;
+    let visible = strips.length;
+    if (available < item * visible) {
+      marker.hidden = false;
+      visible = item > 0 ? Math.max(0, Math.floor((available - marker.getBoundingClientRect().height - gap) / item)) : 0;
+    }
+    strips.forEach((strip,i) => { strip.hidden = i >= visible; });
+    marker.hidden = visible >= strips.length;
+    marker.textContent = '+' + (strips.length - visible);
+  }
+}
+
 function renderMobileMonth(year, month) {
   monthLabel.textContent = formatMobileCalendarDate(currentDate, true);
   const first = new Date(year, month, 1);
   const offset = (first.getDay()+6)%7;
   const days = new Date(year, month+1, 0).getDate();
   const rows = Math.ceil((offset+days)/7);
+  calGrid.style.setProperty('--mobile-month-rows', rows);
   const stats = !statsPanel.hidden;
   const selected = fmtDate(currentDate);
   const tasksByDate = new Map();
@@ -2737,7 +2768,7 @@ function renderMobileMonth(year, month) {
     dayNumber.className = 'mobile-month-number';
     dayNumber.textContent = date.getDate();
     button.append(dayNumber);
-    for (const entry of (stats ? entries : entries.slice(0, 2))) {
+    for (const entry of entries) {
       const strip = document.createElement('span');
       strip.className = 'mobile-month-strip' + (entry.status === 'completed' ? ' is-done' : '');
       if (entry.assignment) strip.dataset.zone = entry.assignment;
@@ -2749,10 +2780,11 @@ function renderMobileMonth(year, month) {
       strip.append(entry.name);
       button.append(strip);
     }
-    if (!stats && count > 2) {
+    if (!stats && count) {
       const marker = document.createElement('span');
       marker.className = 'mobile-month-marker';
-      marker.textContent = '+' + (count - 2);
+      marker.textContent = '+' + count;
+      marker.hidden = true;
       button.append(marker);
     }
     button.addEventListener('click', () => {
@@ -2766,6 +2798,7 @@ function renderMobileMonth(year, month) {
     });
     calGrid.append(button);
   }
+  fitMobileMonthTasks();
 }
 
 function mkDayCell(dateObj, isOther=false) {
