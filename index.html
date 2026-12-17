@@ -1480,6 +1480,7 @@ let poolTasksByMonth = {};
 let scheduledTasks   = [];
 let poolAreaFilter   = OVERVIEW;
 let employees = [];
+let shiftRoleAliases = [];
 let shiftRoles = [
   '11AM 淋浴間', '11AM 廚房', '11AM AB廁所',
   '12PM 拆房', '支援',
@@ -1885,6 +1886,7 @@ onSnapshot(doc(db, "settings", "global"), (dSnap) => {
   const data = dSnap.data();
   const backup = readSettingsBackup();
   const wipedFields = {};
+  shiftRoleAliases = Array.isArray(data.shiftRoleAliases) ? data.shiftRoleAliases : [];
 
   // categories：縮水保護
   if (Array.isArray(data.categories)) {
@@ -2687,7 +2689,7 @@ function renderMobileMonth(year, month) {
     if (key === selected) button.setAttribute('aria-current','date');
     const entries = !inMonth ? [] : stats
       ? [...new Set(shiftRoles)].filter(role => !excludedRoles.has(role)).flatMap(role => {
-          const names = shiftNames(allShifts[key]?.[role]).filter(name => !excludedPeople.has(name.toLowerCase()));
+          const names = shiftNames(shiftValue(allShifts[key], role)).filter(name => !excludedPeople.has(name.toLowerCase()));
           return names.length ? [{role,name:names.join('、')}] : [];
         })
       : (tasksByDate.get(key) || []);
@@ -2763,7 +2765,7 @@ function mkDayCell(dateObj, isOther=false) {
     // （沒有 shiftRoles 時退回讀全部欄位，保險）
     const rolesToCount = Array.isArray(shiftRoles) && shiftRoles.length ? shiftRoles : Object.keys(shiftData);
     rolesToCount.forEach(key => {
-      const valStr = shiftData[key];
+      const valStr = shiftValue(shiftData, key);
       if (typeof valStr === 'string' && valStr.trim()) {
         valStr.split(SPLIT_RE).forEach(name => {
           const trimmed = name.trim();
@@ -2794,7 +2796,7 @@ function mkDayCell(dateObj, isOther=false) {
     if (!isOther) {
       for (const role of new Set(shiftRoles)) {
         if (excludedRoles.has(role)) continue;
-        const names = shiftNames(allShifts[ds]?.[role]).filter(name => !excludedPeople.has(name.toLowerCase()));
+        const names = shiftNames(shiftValue(allShifts[ds], role)).filter(name => !excludedPeople.has(name.toLowerCase()));
         if (!names.length) continue;
         const line = document.createElement('div');
         line.className = 'stats-day-line';
@@ -3525,6 +3527,59 @@ function saveStatsFilters() {
 let previousViewMode = null;
 syncMobileDayMode();
 
+function shiftValue(data, role) {
+  if (!data) return '';
+  // An explicit empty value under the new name means the shift was cleared.
+  if (Object.hasOwn(data, role)) return data[role];
+  const aliases = shiftRoleAliases.find(item => item?.role === role)?.previous;
+  if (Array.isArray(aliases)) {
+    for (const previous of aliases) {
+      if (typeof previous !== 'string' || shiftRoles.includes(previous)) continue;
+      const value = shiftValueLegacy(data, previous);
+      if (value !== undefined) return value;
+    }
+  }
+  return shiftValueLegacy(data, role) ?? '';
+}
+
+function shiftValueLegacy(data, role) {
+  if (Object.hasOwn(data, role)) return data[role];
+  const compact = value => value.replace(/\s+/g, '');
+  if (compact(role) === '11AM[B]淋浴間') {
+    const legacy = Object.keys(data).find(key => compact(key) === '11AM(B)淋浴間' && !shiftRoles.includes(key));
+    if (legacy !== undefined) return data[legacy];
+  }
+  return role === '11AM AB廁所' && !shiftRoles.includes('11AM 廁所') ? data['11AM 廁所'] : undefined;
+}
+
+function renamedShiftSettings(data, from, to) {
+  const roles = data.shiftRoles;
+  const aliases = Array.isArray(data.shiftRoleAliases) ? data.shiftRoleAliases : [];
+  const existing = aliases.find(item => item?.role === from)?.previous;
+  if (!Array.isArray(roles) || !roles.includes(from) || roles.includes(to) ||
+      aliases.some(item => item?.role === to ||
+        (Array.isArray(item?.previous) && item.previous.includes(to)))) return null;
+  const previous = [...new Set([from, ...(Array.isArray(existing) ? existing : [])])].filter(name => name !== to);
+  return {
+    shiftRoles: roles.map(role => role === from ? to : role),
+    shiftRoleAliases: [...aliases.filter(item => item?.role !== from), {role:to,previous}]
+  };
+}
+
+async function renameShiftRole(from, to) {
+  try {
+    await runTransaction(db, async tx => {
+      const ref = SETTINGS_REF();
+      const snapshot = await tx.get(ref);
+      const next = renamedShiftSettings(snapshot.data() || {}, from, to);
+      if (!next) throw new Error('名稱已使用，或班別已變更，請重新確認。');
+      tx.update(ref, next);
+    });
+  } catch (error) {
+    sysAlert('改名失敗：' + (error.message || error.code));
+  }
+}
+
 function shiftNames(value) {
   const names = new Map();
   if (typeof value === 'string') {
@@ -3550,7 +3605,7 @@ function renderShiftStats() {
   for (const [date, shift] of Object.entries(allShifts)) {
     if (!date.startsWith(month + '-')) continue;
     for (const role of roles) {
-      for (const name of shiftNames(shift[role])) {
+      for (const name of shiftNames(shiftValue(shift, role))) {
         scheduledRoles.add(role);
         const { counts } = person(name);
         counts.set(role, (counts.get(role) || 0) + 1);
@@ -3759,7 +3814,7 @@ function renderShiftRows() {
     const dropdown = document.createElement('div');
     dropdown.className = 'multi-select-dropdown';
     
-    const valStr = currentShiftData[role] || (role === '11AM AB廁所' ? currentShiftData['11AM 廁所'] : "");
+    const valStr = shiftValue(currentShiftData, role);
     let selectedEmps = valStr ? valStr.split(',').map(s => s.trim()).filter(Boolean) : [];
     
     const updateTriggerText = () => {
@@ -3885,8 +3940,7 @@ function renderShiftRoleList() {
         if (newName !== null) {
           const trimmed = newName.trim();
           if (trimmed && trimmed !== role && !shiftRoles.includes(trimmed)) {
-            mutateSettingsArray('shiftRoles', arr => arr.map(r => r === role ? trimmed : r));
-            setTimeout(renderShiftRoleList, 100);
+            renameShiftRole(role, trimmed);
           }
         }
       });
