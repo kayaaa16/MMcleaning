@@ -855,31 +855,36 @@ body {
 .stats-person { padding:8px 0; border-bottom:1px solid var(--border); }
 .stats-counts { color:var(--txt2); overflow-wrap:anywhere; }
 .calendar-area:has(.stats-calendar) #view-modes { display:none; }
-#mobile-pool-toggle, #mobile-week, #mobile-month-detail, .vm-btn[data-mode="day"] { display:none; }
+#mobile-pool-toggle, #mobile-week, #mobile-month-detail, #mobile-shift-today, .vm-btn[data-mode="day"] { display:none; }
 @media (max-width:768px) {
   body { touch-action:manipulation; }
+  .main-row { --mobile-inset:12px; --mobile-control:36px; --mobile-gap:6px; }
+  .calendar-area {
+    background:var(--surface); padding:0 0 8px; overflow-x:hidden;
+  }
+  .sidebar-head, .shift-content { padding-inline:var(--mobile-inset); }
+  .sidebar-head .s-tab, .sidebar-head .edit-toggle-btn, .vm-btn { min-height:var(--mobile-control); }
+  :is(.sidebar,.calendar-area) :is(button,summary):focus-visible {
+    outline:2px solid var(--blue); outline-offset:1px;
+  }
   input:not([type="checkbox"]):not([type="radio"]), textarea, select,
   #pool-search-input { font-size:16px !important; }
   .vm-btn[data-mode="2weeks"] { display:none; }
   .sidebar[data-active-tab="pool"] #mobile-pool-toggle {
-    display:block; flex-shrink:0; margin:6px 14px; text-align:left; min-height:34px;
+    display:block; flex-shrink:0; margin:6px var(--mobile-inset); text-align:left; min-height:var(--mobile-control);
   }
   .sidebar[data-active-tab="pool"]:not(.pool-expanded) { height:auto; }
   .sidebar[data-active-tab="pool"]:not(.pool-expanded) #tab-content-pool { display:none !important; }
   .sidebar[data-active-tab="shift"] { flex:1 1 0; height:auto; }
   .sidebar[data-active-tab="shift"] ~ .calendar-area { display:none; }
-  #tab-content-shift .shift-date-picker { flex-shrink:0; }
-  #tab-content-shift .shift-date-picker input { min-width:0; min-height:44px; }
+  #tab-content-shift .shift-date-picker { flex-shrink:0; justify-content:center; gap:var(--mobile-gap); }
+  #tab-content-shift .shift-date-picker input { flex:0 1 138px !important; min-width:0; min-height:var(--mobile-control); }
+  #mobile-shift-today { display:block; min-height:var(--mobile-control); padding-inline:8px; white-space:nowrap; }
+  #tab-content-stats .stats-filter > summary { min-height:var(--mobile-control); }
   #tab-content-shift .shift-row { padding-block:10px; }
   #tab-content-shift .multi-select-trigger { min-height:44px; }
   .vm-btn[data-mode="day"] { display:inline-block; }
   .calendar-area:has(.mobile-day-grid) { overflow-x:hidden; }
-  .calendar-area:has(.mobile-day-grid) .cal-header {
-    display:flex; flex-wrap:wrap; gap:8px; min-width:0;
-  }
-  .calendar-area:has(.mobile-day-grid) .month-nav { gap:5px; }
-  .calendar-area:has(.mobile-day-grid) .month-nav h1 { min-width:0; font-size:1rem; }
-  .calendar-area:has(.mobile-day-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
   .calendar-area:has(.mobile-day-grid) .weekdays { display:none; }
   #mobile-week:not([hidden]) {
     display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px;
@@ -891,23 +896,18 @@ body {
     font:inherit; font-size:.8rem; cursor:pointer;
   }
   .mobile-week-day span { display:block; font-weight:700; }
-  .mobile-week-day[aria-current="date"] { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .mobile-week-day[aria-current="date"] { background:#eff6ff; color:var(--blue2); border-color:var(--blue); }
+  .mobile-week-day.is-today .mobile-week-number,
+  .mobile-month-date.is-today .mobile-month-number,
+  :is(.mobile-day-grid,.mobile-week-grid) .today-num { background:var(--blue2); color:#fff; }
+  .mobile-week-day .mobile-week-number { border-radius:50%; width:22px; line-height:22px; margin:auto; }
   .mobile-week-day:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
   .days-grid.mobile-day-grid { min-width:0; grid-template-columns:minmax(0,1fr); }
   .mobile-day-grid .day-cell { padding:6px 10px; }
   .mobile-day-grid .day-zone { padding:4px 0 8px; }
   .mobile-day-grid .task-card { min-height:40px; }
   .mobile-day-empty { padding:16px 4px; color:var(--txt2); font-size:.85rem; }
-  .calendar-area:has(.mobile-month-grid) { overflow-x:hidden; min-height:0; padding:0 0 8px; background:var(--surface); }
-  .calendar-area:has(.mobile-month-grid) .cal-header {
-    flex-wrap:wrap; gap:8px; min-width:0; padding:12px 12px 0;
-  }
-  .calendar-area:has(.mobile-month-grid) .month-nav { width:100%; justify-content:space-between; gap:8px; }
-  .calendar-area:has(.mobile-month-grid) .month-nav h1 {
-    min-width:0; flex:1; text-align:left; font-size:1.75rem; line-height:1.15; color:var(--txt);
-  }
-  .mobile-month-year { display:block; font-size:.75rem; color:var(--txt2); font-weight:600; }
-  .calendar-area:has(.mobile-month-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
+  .calendar-area:has(.mobile-month-grid) { min-height:0; }
   .calendar-area:has(.mobile-month-grid) :is(.weekdays, .days-grid) {
     min-width:0; grid-template-columns:repeat(7,minmax(0,1fr)); gap:0;
   }
@@ -943,8 +943,6 @@ body {
   #mobile-month-detail .day-cell { min-height:0; }
   #mobile-month-detail .day-cell > :first-child { display:none; }
   .calendar-area:has(.mobile-week-grid) { overflow-x:hidden; }
-  .calendar-area:has(.mobile-week-grid) .cal-header { min-width:0; flex-wrap:wrap; gap:6px; }
-  .calendar-area:has(.mobile-week-grid) .cal-header-right { flex-wrap:wrap; gap:4px; }
   .calendar-area:has(.mobile-week-grid) .weekdays { display:none; }
   .days-grid.mobile-week-grid {
     min-width:0; grid-template-columns:minmax(0,1fr); gap:6px;
@@ -963,6 +961,23 @@ body {
   .mobile-week-track .day-zone + .day-zone { border-top:0; border-left:1px solid var(--border); margin:0; padding-left:4px; }
   .mobile-week-track .task-card { flex:0 0 136px; width:136px; min-height:42px; }
   .mobile-week-track .mobile-day-empty { padding:4px; font-size:.75rem; }
+  .calendar-area:has(.days-grid) .cal-header {
+    display:grid; grid-template-columns:minmax(0,max-content) auto;
+    justify-content:center; align-items:center; gap:4px 8px; min-width:0; padding-top:4px; margin-bottom:4px;
+  }
+  .calendar-area .month-nav { grid-area:1 / 1; min-width:0; gap:var(--mobile-gap); }
+  .calendar-area .month-nav .nav-btn { flex-shrink:0; }
+  .calendar-area .month-nav h1 {
+    min-width:0; font-size:.95rem; font-weight:650; line-height:1.2; color:var(--txt);
+    overflow-wrap:anywhere;
+  }
+  .calendar-area .cal-header-right { display:contents; }
+  .calendar-area #today-btn {
+    grid-area:1 / 2; white-space:nowrap; padding-inline:8px; min-height:var(--mobile-control);
+  }
+  .calendar-area #view-modes {
+    grid-area:2 / 1 / auto / span 2; justify-self:center; margin:0;
+  }
 }
 </style>
 </head>
@@ -1041,6 +1056,7 @@ body {
         <button class="nav-btn" id="prev-shift-date" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">&#8249;</button>
         <input type="date" id="shift-date" style="flex: 1; text-align: center;">
         <button class="nav-btn" id="next-shift-date" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">&#8250;</button>
+        <button class="today-nav-btn" id="mobile-shift-today" type="button">回到今天</button>
       </div>
       <div id="shift-rows-container" class="shift-content"></div>
       <div class="scroll-shadow-bottom" style="display: flex; flex-direction: row; gap: 6px; padding: 10px 14px; flex-shrink: 0; background:var(--surface);">
@@ -2562,7 +2578,7 @@ function renderCalendar() {
   }
   if (dayMode) {
     const weekday = ['日','一','二','三','四','五','六'];
-    monthLabel.textContent = (mo+1) + '月' + currentDate.getDate() + '日 週' + weekday[currentDate.getDay()];
+    monthLabel.textContent = formatMobileCalendarDate(currentDate);
     const selected = fmtDate(currentDate);
     const mondayOffset = (currentDate.getDay()+6)%7;
     mobileWeek.replaceChildren();
@@ -2572,10 +2588,12 @@ function renderCalendar() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'mobile-week-day';
+      if (key === fmtDate(REAL_TODAY)) button.classList.add('is-today');
       button.dataset.date = key;
       button.setAttribute('aria-label', key + ' 週' + weekday[date.getDay()]);
       if (key === selected) button.setAttribute('aria-current', 'date');
       const number = document.createElement('span');
+      number.className = 'mobile-week-number';
       number.textContent = date.getDate();
       button.append(weekday[date.getDay()], number);
       button.addEventListener('click', () => {
@@ -2629,14 +2647,18 @@ function renderCalendar() {
       const d = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + i);
       calGrid.appendChild(mkDayCell(d, d.getMonth() !== mo));
     }
+    if (calGrid.classList.contains('mobile-week-grid')) {
+      monthLabel.textContent = formatMobileCalendarDate(currentDate, true);
+    }
   }
 }
 
+function formatMobileCalendarDate(date, monthOnly = false) {
+  return date.getFullYear() + '/' + (date.getMonth()+1) + (monthOnly ? '' : '/' + date.getDate());
+}
+
 function renderMobileMonth(year, month) {
-  const yearLabel = document.createElement('span');
-  yearLabel.className = 'mobile-month-year';
-  yearLabel.textContent = year + '年';
-  monthLabel.replaceChildren(yearLabel, (month+1) + '月');
+  monthLabel.textContent = formatMobileCalendarDate(currentDate, true);
   const first = new Date(year, month, 1);
   const offset = (first.getDay()+6)%7;
   const days = new Date(year, month+1, 0).getDate();
@@ -3615,6 +3637,10 @@ shiftDatePicker.addEventListener('change', (e) => {
     currentShiftDate = e.target.value;
     loadShiftData(currentShiftDate);
   }
+});
+$('mobile-shift-today').addEventListener('click', () => {
+  shiftDatePicker.value = fmtDate(new Date());
+  shiftDatePicker.dispatchEvent(new Event('change'));
 });
 
 $('prev-shift-date').addEventListener('click', () => {
